@@ -247,17 +247,16 @@ To refresh the live catalog from the backend (shows what the account can use):
 mise exec -- go run ./cmd/fetch_codex_models --auths-dir ~/.cli-proxy-api --output /tmp/codex-live.json
 ```
 
-## Re-measuring the Claude header pin
+## No Claude accounts (since 2026-12-03)
 
-`claude-header-defaults` in `~/.cli-proxy-api/config.yaml` must look like a real
-Claude Code client or Fable fails Anthropic's version gate. When Claude Code
-updates, capture what it actually sends: run a throwaway local HTTP listener that
-logs request headers (drop any auth/key/token headers) and answers 400, point a
-scrubbed `env -i ... ANTHROPIC_BASE_URL=http://127.0.0.1:<port> claude -p hi`
-at it, then copy `user-agent`, `x-stainless-package-version` and
-`x-stainless-runtime-version` into the config. `-p` mode reports
-`(external, sdk-cli)`; keep the interactive `(external, cli)` suffix. The proxy
-hot-reloads the config. 2026-11-01: 2.1.316 / 0.128.0 / v26.12.1 (was 2.1.280).
+Operator decision 2026-12-03: no Claude/Anthropic account is admitted to this proxy.
+The four `claude-*.json` OAuth credentials and the `claude-header-defaults` block (which
+made the proxy present itself as a Claude Code client) were removed from
+`~/.cli-proxy-api/config.yaml` and `config.yaml.tpl`, and the `claudep` wrapper left
+`~/.zshrc`. `claude-*` model ids now answer `unknown provider`. Do not re-admit a
+Claude credential or restore the header block. Verify smokes use `grok-4.7` and
+`gpt-6.2-sol(medium)`. The Venice provider's `venice/claude-*` aliases are a separate
+third-party API and were left as they were.
 
 ## Codex credential gotcha (2026-09-08)
 
