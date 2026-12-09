@@ -1082,7 +1082,24 @@ func (e *CodexWebsocketsExecutor) invalidateUpstreamConnWithoutDisconnectNotify(
 	e.invalidateUpstreamConnWithNotify(sess, conn, reason, err, false)
 }
 
+// invalidateUpstreamConnForTurnError drops the connection after an in-band upstream error that the
+// current turn still has to deliver to the conductor.
+//
+// DankStation: ending the Home selection with End cancels every attempt context, including the
+// one about to send this error. The conductor then either drops the error chunk or, when it is
+// still checking the bootstrap, reports context.Canceled and silently redispatches the request
+// on a fresh Home credential. Which one wins was a scheduling race (it hung
+// TestHomeCodexTerminalStreamFailureUsesFreshDispatchOnNextRequest). Preserve the turn's attempt,
+// as the transport-loss path already does, so the error is delivered and accounted.
+func (e *CodexWebsocketsExecutor) invalidateUpstreamConnForTurnError(sess *codexWebsocketSession, conn *websocket.Conn, reason string, err error) {
+	e.invalidateUpstreamConnWithOptions(sess, conn, reason, err, false, true)
+}
+
 func (e *CodexWebsocketsExecutor) invalidateUpstreamConnWithNotify(sess *codexWebsocketSession, conn *websocket.Conn, reason string, err error, notify bool) {
+	e.invalidateUpstreamConnWithOptions(sess, conn, reason, err, notify, false)
+}
+
+func (e *CodexWebsocketsExecutor) invalidateUpstreamConnWithOptions(sess *codexWebsocketSession, conn *websocket.Conn, reason string, err error, notify bool, preserveTurn bool) {
 	if sess == nil || conn == nil {
 		return
 	}
@@ -1126,7 +1143,7 @@ func (e *CodexWebsocketsExecutor) invalidateUpstreamConnWithNotify(sess *codexWe
 		}
 	}
 	if lifecycle != nil {
-		if owner, ok := lifecycle.(interface{ EndWebsocketTurn(context.Context, string) }); ok && cliproxyexecutor.IsUpstreamWebsocketTurnError(err) {
+		if owner, ok := lifecycle.(interface{ EndWebsocketTurn(context.Context, string) }); ok && (preserveTurn || cliproxyexecutor.IsUpstreamWebsocketTurnError(err)) {
 			// The lost turn's attempt must survive to deliver its error to the client.
 			owner.EndWebsocketTurn(turnContext, reason)
 		} else {
